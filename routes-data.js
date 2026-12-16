@@ -21,6 +21,152 @@ const THEMES = {
   highland: { skyTop: '#13243b', skyBottom: '#355c7d', mountainFar: '#1f3b57', mountainNear: '#162c42', ground: '#1e3528', road: '#2b303a', sceneryColor: '#2dd4bf' }
 };
 
+const FANTASY_THEMES = {
+  cyberpunk: {
+    style: 'fantasy',
+    skyTop: '#070312',
+    skyBottom: '#2a0e4a',
+    mountainFar: '#160a2e',
+    mountainNear: '#0d0620',
+    ground: '#090614',
+    road: '#141026',
+    sceneryColor: '#22d3ee',
+    railColor: '#f43f5e',
+    stars: true,
+    neonGrid: true,
+    neonRails: true,
+    landmark: 'skyscraper'
+  },
+  synthwave: {
+    style: 'fantasy',
+    skyTop: '#14052b',
+    skyBottom: '#ff4d79',
+    mountainFar: '#32104d',
+    mountainNear: '#1e0836',
+    ground: '#120524',
+    road: '#1d1033',
+    sceneryColor: '#f472b6',
+    railColor: '#38bdf8',
+    stars: true,
+    synthSun: true,
+    neonGrid: true,
+    neonRails: true,
+    landmark: 'skyscraper'
+  },
+  wormhole: {
+    style: 'fantasy',
+    skyTop: '#03010a',
+    skyBottom: '#1e1b4b',
+    mountainFar: '#110e2e',
+    mountainNear: '#09071c',
+    ground: '#050312',
+    road: '#13112e',
+    sceneryColor: '#a855f7',
+    railColor: '#38bdf8',
+    stars: true,
+    neonGrid: true,
+    neonRails: true,
+    landmark: 'ring'
+  },
+  atlantis: {
+    style: 'fantasy',
+    skyTop: '#021324',
+    skyBottom: '#084c61',
+    mountainFar: '#063246',
+    mountainNear: '#042233',
+    ground: '#051d29',
+    road: '#0e3142',
+    sceneryColor: '#2dd4bf',
+    railColor: '#38bdf8',
+    neonRails: true,
+    landmark: 'dome'
+  },
+  rainbow: {
+    style: 'fantasy',
+    skyTop: '#050314',
+    skyBottom: '#1f1147',
+    mountainFar: '#140b30',
+    mountainNear: '#0c0621',
+    ground: '#070414',
+    road: '#1e1b38',
+    sceneryColor: '#facc15',
+    railColor: '#e879f9',
+    stars: true,
+    rainbowRoad: true,
+    neonRails: true,
+    landmark: 'crystal'
+  },
+  elven: {
+    style: 'fantasy',
+    skyTop: '#061a23',
+    skyBottom: '#134e4a',
+    mountainFar: '#0c3635',
+    mountainNear: '#072425',
+    ground: '#08221e',
+    road: '#163532',
+    sceneryColor: '#5eead4',
+    railColor: '#a7f3d0',
+    stars: true,
+    neonRails: true,
+    landmark: 'crystal'
+  },
+  sky_islands: {
+    style: 'fantasy',
+    skyTop: '#0c2d57',
+    skyBottom: '#57a6c9',
+    mountainFar: '#275985',
+    mountainNear: '#1c446b',
+    ground: '#1b3b5a',
+    road: '#334155',
+    sceneryColor: '#fde047',
+    railColor: '#7dd3fc',
+    floatingIslands: true,
+    neonRails: true,
+    landmark: 'crystal'
+  },
+  mars: {
+    style: 'fantasy',
+    skyTop: '#240b09',
+    skyBottom: '#9a3412',
+    mountainFar: '#5c1d12',
+    mountainNear: '#3d130c',
+    ground: '#451a0e',
+    road: '#29201e',
+    sceneryColor: '#fb923c',
+    railColor: '#38bdf8',
+    twinMoons: true,
+    neonRails: true,
+    landmark: 'dome'
+  },
+  crystal: {
+    style: 'fantasy',
+    skyTop: '#0f0524',
+    skyBottom: '#3b0764',
+    mountainFar: '#260745',
+    mountainNear: '#190430',
+    ground: '#120424',
+    road: '#1f1235',
+    sceneryColor: '#e879f9',
+    railColor: '#c084fc',
+    neonGrid: true,
+    neonRails: true,
+    landmark: 'crystal'
+  },
+  volcano: {
+    style: 'fantasy',
+    skyTop: '#140505',
+    skyBottom: '#7f1d1d',
+    mountainFar: '#450a0a',
+    mountainNear: '#290707',
+    ground: '#2b0906',
+    road: '#1c1917',
+    sceneryColor: '#f97316',
+    railColor: '#ef4444',
+    neonRails: true,
+    landmark: 'lava_spire'
+  }
+};
+
 // 100 global locations: [id, region, shortName, fullName, lat, lon, distKm, elevM, mode, themeKey]
 const RAW_ROUTES = [
   // East Asia (14)
@@ -180,11 +326,12 @@ const YOUTUBE_VIDEOS = {
   capetown: { id: '7fhf8tE1-z8', start: 50 }
 };
 
-const ROUTES = RAW_ROUTES.map(([id, region, shortName, name, lat, lon, distanceKm, elevationM, mode, themeKey]) => {
+const EARTH_ROUTES = RAW_ROUTES.map(([id, region, shortName, name, lat, lon, distanceKm, elevationM, mode, themeKey]) => {
   const yt = YOUTUBE_VIDEOS[id] || null;
   return {
     id,
     region,
+    isMultiverse: false,
     shortName,
     name,
     lat,
@@ -199,6 +346,46 @@ const ROUTES = RAW_ROUTES.map(([id, region, shortName, name, lat, lon, distanceK
   };
 });
 
+// 12 Multiverse virtual / fantasy tracks: [id, shortName, fullName, vortexAngle, vortexRing, distKm, elevM, mode, themeKey, youtubeId, youtubeStart, summaryDesc]
+const RAW_MULTIVERSE_ROUTES = [
+  ['mv_cyber_city', '賽博夜城', '多元宇宙 · 賽博夜城霓虹大道', 0, 0.52, 12.0, 85, '飛輪 / 跑步機', 'cyberpunk', '3xvnnlxZBak', 20, '穿梭於高聳全息廣告與霓虹雨夜摩天樓之間的第一人稱未來都市大道。'],
+  ['mv_synthwave_hwy', '合成波星際公路', '多元宇宙 · 合成波落日星際公路', 30, 0.80, 15.0, 40, '飛輪 / 跑步機', 'synthwave', 'NnpsaiXB_4k', 5, '馳騁於紫紅落日與復古未來電網交織的無盡星際高速公路。'],
+  ['mv_wormhole_core', '曲速蟲洞隧道', '多元宇宙 · 超空間曲速蟲洞隧道', 60, 0.36, 20.0, 0, '飛輪 / 跑步機 / 橢圓機', 'wormhole', 'GquG6Gbqq4s', 5, '直接衝入扭曲時空的超空間引力隧道，感受星雲光束高速掠過的極致推進感。'],
+  ['mv_atlantis', '深海亞特蘭提斯', '多元宇宙 · 失落亞特蘭提斯深海城', 90, 0.68, 8.5, 160, '跑步機 / 飛輪', 'atlantis', 'MxrIH-z4j1A', 20, '潛入發光珊瑚與遠古海底神殿穹頂環繞的深海透明軌道。'],
+  ['mv_intergalactic', '星際銀河軌道', '多元宇宙 · 星際銀河雲霄軌道', 120, 0.86, 14.0, 420, '爬坡飛輪 / 跑步機', 'rainbow', 'ZmR4zhOI6Xc', 20, '沿著懸浮於行星環與小行星帶之間的星際軌道高速飛行。'],
+  ['mv_quantum_grid', '量子矩陣長廊', '多元宇宙 · 量子藍光矩陣長廊', 150, 0.46, 10.0, 30, '跑步機 / 飛輪', 'cyberpunk', 'ChYeu9SMpfE', 5, '深入由電光藍幾何能量環構成的虛擬數位核心長廊。'],
+  ['mv_elven_forest', '精靈秘林古道', '多元宇宙 · 幻境精靈秘林古道', 180, 0.74, 7.0, 110, '跑步機 / 橢圓機', 'elven', 'KOXcqikR6Jo', 25, '漫步於次世代光影渲染的迷霧巨木與奇幻森林秘境小徑。'],
+  ['mv_rainbow_bridge', '彩虹星光大橋', '多元宇宙 · 彩虹星光天際大橋', 210, 0.54, 9.0, 210, '跑步機 / 飛輪', 'rainbow', null, 0, '踏上橫跨星雲夜空的七彩流光天橋，兩側懸浮星辰水晶隨步伐掠過。'],
+  ['mv_floating_islands', '天空浮島雲海', '多元宇宙 · 天空浮島雲海吊橋', 240, 0.84, 11.5, 540, '爬坡飛輪 / 橢圓機', 'sky_islands', null, 0, '在漂浮於萬呎雲海之上的空島遺跡與符文天橋間迎風攀升。'],
+  ['mv_mars_colony', '火星赤紅峽谷', '多元宇宙 · 火星奧林帕斯赤紅峽谷', 270, 0.40, 16.0, 680, '爬坡飛輪 / 跑步機', 'mars', null, 0, '在雙衛星照耀下的火星赤紅峽谷與生態穹頂基地之間展開外星耐力挑戰。'],
+  ['mv_crystal_cavern', '地心紫晶洞窟', '多元宇宙 · 地心紫晶螢光洞窟', 300, 0.70, 6.5, 175, '跑步機 / 橢圓機', 'crystal', null, 0, '深入地心巨大的紫水晶簇與螢光礦脈隧道，體驗奇幻地下世界。'],
+  ['mv_dragon_volcano', '熔岩龍脊山道', '多元宇宙 · 熔岩龍脊烈焰山道', 330, 0.88, 13.5, 890, '爬坡飛輪', 'volcano', null, 0, '沿著黑曜石巨龍脊背般的火山熔岩裂谷全力衝刺，挑戰極限高爬升坡段。'],
+  ['mv_qingming', '清明上河圖', '多元宇宙 · 走入畫中世界《清明上河圖》', 345, 0.70, 8.0, 20, '跑步機 / 飛輪', 'elven', 'CtNU7fqDNzg', 5, '走進北宋汴京的汴河兩岸，以第一人稱視角漫步虹橋、市集與繁華街市的千年畫卷。']
+];
+
+const MULTIVERSE_ROUTES = RAW_MULTIVERSE_ROUTES.map(
+  ([id, shortName, name, vortexAngle, vortexRing, distanceKm, elevationM, mode, themeKey, youtubeId, youtubeStart, summaryDesc]) => ({
+    id,
+    region: 'multiverse',
+    isMultiverse: true,
+    shortName,
+    name,
+    lat: 0,
+    lon: 0,
+    vortexAngle,
+    vortexRing,
+    distanceKm,
+    elevationM,
+    mode,
+    youtubeId,
+    youtubeStart,
+    desc: `${summaryDesc}（${distanceKm.toFixed(1)} km · 總爬升 ${elevationM} m，${youtubeId ? '支援 YouTube 第一人稱虛擬實景變速播放。' : '幻想動態景色流速隨運動速度即時同步。'}）`,
+    theme: FANTASY_THEMES[themeKey]
+  })
+);
+
 window.REGIONS = REGIONS;
-window.ROUTES = ROUTES;
+window.EARTH_ROUTES = EARTH_ROUTES;
+window.MULTIVERSE_ROUTES = MULTIVERSE_ROUTES;
+window.ROUTES = [...EARTH_ROUTES, ...MULTIVERSE_ROUTES];
 })();

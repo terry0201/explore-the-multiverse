@@ -2,16 +2,22 @@
 
 (() => {
   const REGIONS = window.REGIONS;
+  const EARTH_ROUTES = window.EARTH_ROUTES;
+  const MULTIVERSE_ROUTES = window.MULTIVERSE_ROUTES;
   const ROUTES = window.ROUTES;
   const STORAGE_KEY = 'etw_web_history_v3';
 
   // State
+  let currentRealm = 'earth';
   let activeRegionId = null;
-  let selectedRoute = ROUTES[0];
+  let selectedRoute = EARTH_ROUTES[0];
+  let lastEarthRoute = EARTH_ROUTES[0];
+  let lastMultiverseRoute = MULTIVERSE_ROUTES[0];
   let ytPlayer = null;
   let ytPlayerReady = false;
   let ytCurrentVideoId = null;
   let ytRevealTimer = null;
+  let ytPlayingSince = 0;
 
   let workoutState = {
     active: false,
@@ -46,6 +52,13 @@
   const selectedElevation = document.getElementById('selected-elevation');
   const selectedMode = document.getElementById('selected-mode');
   const selectedPr = document.getElementById('selected-pr');
+
+  const globeHintEl = document.getElementById('globe-hint');
+  const wormholePortalBtn = document.getElementById('btn-wormhole-portal');
+  const wormholeTitleEl = document.getElementById('wormhole-title');
+  const wormholeSubtitleEl = document.getElementById('wormhole-subtitle');
+  const panelKickerTextEl = document.getElementById('panel-kicker-text');
+  const summaryCloseBtn = document.getElementById('btn-summary-close');
 
   const speedSlider = document.getElementById('speed-slider');
   const simSpeedReadout = document.getElementById('sim-speed-readout');
@@ -133,27 +146,71 @@
       : '';
   }
 
+  let ytPauseMaskTimer = null;
+  let ytMaskPlayingSince = 0;
+  const YT_MASK_HOLD_MS = 4500;
+  function schedulePauseMaskRelease(delayMs) {
+    if (!ytPlayerWrap.classList.contains('is-paused') || ytPauseMaskTimer) return;
+    ytPauseMaskTimer = setTimeout(() => {
+      ytPauseMaskTimer = null;
+      if (workoutState.paused || workoutState.speedKmh < 0.5) return;
+      const st = ytPlayer && typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
+      if (st === window.YT?.PlayerState?.PLAYING) {
+        if (!ytMaskPlayingSince) ytMaskPlayingSince = performance.now();
+        const held = performance.now() - ytMaskPlayingSince;
+        if (held >= YT_MASK_HOLD_MS) {
+          ytMaskPlayingSince = 0;
+          ytPlayerWrap.classList.remove('is-paused');
+          return;
+        }
+      } else {
+        ytMaskPlayingSince = 0;
+      }
+      schedulePauseMaskRelease(300);
+    }, delayMs);
+  }
+
   function hideYouTubeStage(statusText = '正在載入實景畫面…') {
     clearTimeout(ytRevealTimer);
     ytRevealTimer = null;
-    ytPlayerWrap?.classList.remove('is-playing');
+    ytPlayingSince = 0;
+    clearTimeout(ytPauseMaskTimer);
+    ytPauseMaskTimer = null;
+    ytPlayerWrap?.classList.remove('is-playing', 'is-paused');
     if (ytPosterText) {
       ytPosterText.textContent = statusText;
     }
   }
 
-  function scheduleRevealYouTubeStage(delayMs = 320) {
+  function scheduleRevealYouTubeStage(delayMs = 300) {
     clearTimeout(ytRevealTimer);
     ytRevealTimer = setTimeout(() => {
       ytRevealTimer = null;
       if (!workoutState.active || !selectedRoute.youtubeId) return;
       if (workoutState.paused || workoutState.speedKmh < 0.5) return;
+      if (workoutState.transitioning) {
+        scheduleRevealYouTubeStage(250);
+        return;
+      }
       const state =
         ytPlayerReady && ytPlayer && typeof ytPlayer.getPlayerState === 'function'
           ? ytPlayer.getPlayerState()
           : -1;
       if (state === window.YT?.PlayerState?.PLAYING) {
-        ytPlayerWrap?.classList.add('is-playing');
+        if (!ytPlayingSince) {
+          ytPlayingSince = performance.now();
+        }
+        const playElapsed = performance.now() - ytPlayingSince;
+        const curTime =
+          typeof ytPlayer.getCurrentTime === 'function' ? ytPlayer.getCurrentTime() : 0;
+        const minPlayTime = (selectedRoute.youtubeStart || 0) + 0.4;
+        if (playElapsed >= 1100 && curTime >= minPlayTime) {
+          ytPlayerWrap?.classList.add('is-playing');
+        } else {
+          scheduleRevealYouTubeStage(220);
+        }
+      } else if (state === window.YT?.PlayerState?.BUFFERING) {
+        scheduleRevealYouTubeStage(250);
       }
     }, delayMs);
   }
@@ -193,13 +250,19 @@
     ytPlayer.setPlaybackRate(rate);
 
     if (workoutState.paused || workoutState.speedKmh < 0.5) {
-      hideYouTubeStage('實景已暫停 · 點擊繼續運動或提升速度');
+      clearTimeout(ytRevealTimer);
+      ytRevealTimer = null;
+      clearTimeout(ytPauseMaskTimer);
+      ytPauseMaskTimer = null;
+      ytMaskPlayingSince = 0;
+      ytPlayerWrap.classList.add('is-paused');
       ytPlayer.pauseVideo();
     } else {
+      schedulePauseMaskRelease(300);
       const state = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
       if (state === window.YT.PlayerState.PLAYING) {
         if (!ytPlayerWrap.classList.contains('is-playing') && !ytRevealTimer) {
-          scheduleRevealYouTubeStage(220);
+          scheduleRevealYouTubeStage(300);
         }
       } else if (state !== window.YT.PlayerState.BUFFERING) {
         ytPlayer.playVideo();
@@ -267,10 +330,13 @@
         onStateChange: (ev) => {
           if (!workoutState.active || !selectedRoute.youtubeId) return;
           if (ev.data === window.YT.PlayerState.PLAYING) {
+            if (!ytPlayingSince) {
+              ytPlayingSince = performance.now();
+            }
             syncYouTubeSpeedAndPlay();
-            scheduleRevealYouTubeStage(320);
-          } else if (ev.data === window.YT.PlayerState.PAUSED) {
-            hideYouTubeStage('實景已暫停 · 點擊繼續運動或提升速度');
+            if (!ytPlayerWrap.classList.contains('is-playing')) {
+              scheduleRevealYouTubeStage(300);
+            }
           } else if (ev.data === window.YT.PlayerState.ENDED) {
             hideYouTubeStage('正在循環載入實景路線…');
             ytPlayer.seekTo(selectedRoute.youtubeStart || 0, true);
@@ -306,10 +372,80 @@
     initYouTubePlayer();
   }
 
-  // Two-level Bottom Bar: Regions -> Actual Locations
+  function setRealm(targetRealm) {
+    if (workoutState.active || workoutState.transitioning || currentRealm === targetRealm) return;
+
+    if (targetRealm === 'multiverse') {
+      if (!selectedRoute.isMultiverse) {
+        lastEarthRoute = selectedRoute;
+      }
+      currentRealm = 'multiverse';
+      globeView.classList.add('is-multiverse');
+      globe.setRealm('multiverse');
+
+      if (wormholePortalBtn) {
+        wormholePortalBtn.dataset.realm = 'multiverse';
+        wormholePortalBtn.setAttribute('aria-label', '返回 3D 地球儀，瀏覽全球實景賽道');
+      }
+      if (wormholeTitleEl) wormholeTitleEl.textContent = '返回地球';
+      if (wormholeSubtitleEl) wormholeSubtitleEl.textContent = '3D 全球賽道';
+      if (globeHintEl) {
+        globeHintEl.textContent = '多元宇宙蟲洞 · 拖曳旋轉漩渦 · 點擊節點選擇虛擬／幻想賽道';
+      }
+      if (panelKickerTextEl) panelKickerTextEl.textContent = '🌀 已選取多元宇宙賽道';
+
+      selectRoute(lastMultiverseRoute, true);
+      renderBottomBar();
+      return;
+    }
+
+    if (selectedRoute.isMultiverse) {
+      lastMultiverseRoute = selectedRoute;
+    }
+    currentRealm = 'earth';
+    globeView.classList.remove('is-multiverse');
+    globe.setRealm('earth');
+
+    if (wormholePortalBtn) {
+      wormholePortalBtn.dataset.realm = 'earth';
+      wormholePortalBtn.setAttribute('aria-label', '進入多元宇宙蟲洞，探索虛擬與幻想賽道');
+    }
+    if (wormholeTitleEl) wormholeTitleEl.textContent = '多元宇宙';
+    if (wormholeSubtitleEl) wormholeSubtitleEl.textContent = '點擊進入蟲洞';
+    if (globeHintEl) {
+      globeHintEl.textContent = '拖曳旋轉 · 滾輪／雙指縮放（拉近顯示地名） · 🚩 已完成 / ● 未完成';
+    }
+    if (panelKickerTextEl) panelKickerTextEl.textContent = '已選取全球賽道';
+
+    selectRoute(lastEarthRoute, false);
+    renderBottomBar();
+  }
+
+  // Two-level Bottom Bar: Regions (+ Multiverse portal) -> Actual Locations
   function renderBottomBar() {
     quickLocationsEl.innerHTML = '';
     const completedIds = getCompletedIds();
+
+    if (currentRealm === 'multiverse') {
+      const earthBtn = document.createElement('button');
+      earthBtn.type = 'button';
+      earthBtn.className = 'loc-chip loc-chip-back';
+      earthBtn.textContent = '🌍 ← 返回地球';
+      earthBtn.addEventListener('click', () => setRealm('earth'));
+      quickLocationsEl.appendChild(earthBtn);
+
+      MULTIVERSE_ROUTES.forEach((loc) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `loc-chip${loc.id === selectedRoute.id ? ' is-active' : ''}`;
+        btn.textContent = `${completedIds.has(loc.id) ? '🚩 ' : ''}${loc.shortName}`;
+        btn.addEventListener('click', () => {
+          selectRoute(loc, true);
+        });
+        quickLocationsEl.appendChild(btn);
+      });
+      return;
+    }
 
     if (activeRegionId === null) {
       REGIONS.forEach((region) => {
@@ -320,7 +456,7 @@
         btn.addEventListener('click', () => {
           activeRegionId = region.id;
           globe.focusCoordinates(region.lat, region.lon, region.zoom);
-          const firstInRegion = ROUTES.find((r) => r.region === region.id);
+          const firstInRegion = EARTH_ROUTES.find((r) => r.region === region.id);
           if (firstInRegion) {
             selectRoute(firstInRegion, false);
           }
@@ -328,6 +464,13 @@
         });
         quickLocationsEl.appendChild(btn);
       });
+
+      const mvBtn = document.createElement('button');
+      mvBtn.type = 'button';
+      mvBtn.className = 'loc-chip loc-chip-multiverse';
+      mvBtn.textContent = '🌀 多元宇宙';
+      mvBtn.addEventListener('click', () => setRealm('multiverse'));
+      quickLocationsEl.appendChild(mvBtn);
       return;
     }
 
@@ -342,7 +485,7 @@
     });
     quickLocationsEl.appendChild(backBtn);
 
-    ROUTES.filter((r) => r.region === activeRegionId).forEach((loc) => {
+    EARTH_ROUTES.filter((r) => r.region === activeRegionId).forEach((loc) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `loc-chip${loc.id === selectedRoute.id ? ' is-active' : ''}`;
@@ -356,19 +499,29 @@
 
   function selectRoute(loc, shouldFocusGlobe = true) {
     selectedRoute = loc;
+    if (loc.isMultiverse) {
+      lastMultiverseRoute = loc;
+    } else {
+      lastEarthRoute = loc;
+    }
+
     globe.selectedId = loc.id;
     if (shouldFocusGlobe) {
-      globe.focusLocation(loc, Math.max(globe.zoom, 2.05));
+      if (loc.isMultiverse) {
+        globe.focusLocation(loc, Math.max(globe.zoom, 1.12));
+      } else {
+        globe.focusLocation(loc, Math.max(globe.zoom, 2.05));
+      }
     }
 
     selectedTitle.textContent = loc.name;
     if (selectedSourceBadge) {
       if (loc.youtubeId) {
-        selectedSourceBadge.textContent = '🎬 YouTube 實景';
+        selectedSourceBadge.textContent = loc.isMultiverse ? '🎬 YouTube 虛擬實景' : '🎬 YouTube 實景';
         selectedSourceBadge.classList.remove('is-sim');
         preCueYouTubeRoute(loc);
       } else {
-        selectedSourceBadge.textContent = '🎨 模擬景色';
+        selectedSourceBadge.textContent = loc.isMultiverse ? '✨ 幻想模擬景色' : '🎨 模擬景色';
         selectedSourceBadge.classList.add('is-sim');
       }
     }
@@ -380,7 +533,7 @@
     const pr = getBestRecordForRoute(loc.id);
     selectedPr.textContent = pr ? `${pr.distanceKm.toFixed(2)} km (${formatTime(pr.seconds)})` : '尚無紀錄';
 
-    if (activeRegionId !== null) {
+    if (currentRealm === 'multiverse' || activeRegionId !== null) {
       renderBottomBar();
     }
   }
@@ -388,19 +541,42 @@
   // Initialize 3D Globe & Scenic Renderer
   const globe = new window.InteractiveGlobe(
     document.getElementById('globe-canvas'),
-    ROUTES,
+    EARTH_ROUTES,
     (loc) => {
-      activeRegionId = loc.region;
-      selectRoute(loc, true);
+      if (loc.isRegion) {
+        activeRegionId = loc.region.id;
+        globe.focusCoordinates(loc.region.lat, loc.region.lon, loc.region.zoom);
+        const firstInRegion = EARTH_ROUTES.find((r) => r.region === loc.region.id);
+        if (firstInRegion) {
+          selectRoute(firstInRegion, false);
+        }
+        renderBottomBar();
+        return;
+      }
+      if (loc.isMultiverse) {
+        selectRoute(loc, true);
+      } else {
+        activeRegionId = loc.region;
+        selectRoute(loc, true);
+      }
     },
     getCompletedIds(),
-    REGIONS
+    REGIONS,
+    MULTIVERSE_ROUTES
   );
 
   const scenic = new window.ScenicRouteRenderer(scenicCanvas);
 
+  // Hide the portal button while zoomed in (Earth <-> Wormhole)
+  (function watchPortalVisibility() {
+    if (wormholePortalBtn) {
+      wormholePortalBtn.classList.toggle('is-zoomed-away', globe.zoom > 1.3);
+    }
+    requestAnimationFrame(watchPortalVisibility);
+  })();
+
   renderBottomBar();
-  selectRoute(ROUTES[0], false);
+  selectRoute(EARTH_ROUTES[0], false);
   updateHistoryCount();
 
   // Workout Lifecycle
@@ -459,6 +635,8 @@
       ytPlayerWrap.hidden = false;
       updateYtPoster(selectedRoute.youtubeId);
       hideYouTubeStage('正在載入實景畫面…');
+      ytMaskPlayingSince = 0;
+      ytPlayerWrap.classList.add('is-paused');
       if (ytPlayerReady && ytPlayer) {
         if (ytCurrentVideoId !== selectedRoute.youtubeId) {
           ytCurrentVideoId = selectedRoute.youtubeId;
@@ -466,11 +644,9 @@
             videoId: selectedRoute.youtubeId,
             startSeconds: selectedRoute.youtubeStart || 0
           });
-        } else if (
-          (selectedRoute.youtubeStart || 0) > 0 &&
-          (typeof ytPlayer.getCurrentTime === 'function' ? ytPlayer.getCurrentTime() : 0) < selectedRoute.youtubeStart
-        ) {
-          ytPlayer.seekTo(selectedRoute.youtubeStart, true);
+        } else {
+          ytPlayer.seekTo(selectedRoute.youtubeStart || 0, true);
+          ytPlayer.playVideo();
         }
       } else {
         initYouTubePlayer();
@@ -502,23 +678,31 @@
     } else {
       workoutState.transitioning = true;
       globeView.classList.add('is-diving');
+      let diveCompleted = false;
+      const finishDiveTransition = () => {
+        if (diveCompleted || !workoutState.active) return;
+        diveCompleted = true;
+        clearTimeout(diveFallbackTimer);
+        workoutView.classList.remove('is-inactive');
+        workoutView.removeAttribute('inert');
+        if (!selectedRoute.youtubeId) {
+          scenic.resize();
+        }
+        globeView.hidden = true;
+        globeView.classList.remove('is-diving', 'is-fading-out');
+        globe.resetAfterDive(savedZoom);
+        workoutState.transitioning = false;
+        if (selectedRoute.youtubeId && !ytPlayerWrap.classList.contains('is-playing')) {
+          scheduleRevealYouTubeStage(300);
+        }
+      };
+      const diveFallbackTimer = setTimeout(finishDiveTransition, 1600);
       globe.startDive(selectedRoute, {
         startCx,
         startCy,
         baseRadius,
         duration: 1300,
-        onComplete: () => {
-          if (!workoutState.active) return;
-          workoutView.classList.remove('is-inactive');
-          workoutView.removeAttribute('inert');
-          if (!selectedRoute.youtubeId) {
-            scenic.resize();
-          }
-          globeView.hidden = true;
-          globeView.classList.remove('is-diving', 'is-fading-out');
-          globe.resetAfterDive(savedZoom);
-          workoutState.transitioning = false;
-        }
+        onComplete: finishDiveTransition
       });
     }
 
@@ -588,12 +772,15 @@
     globeView.classList.remove('is-diving', 'is-fading-out');
     globeView.hidden = false;
     if (globe.diveState) {
-      globe.resetAfterDive(1.85);
+      globe.resetAfterDive(selectedRoute.isMultiverse ? 1.0 : 1.85);
     }
     selectRoute(selectedRoute, false);
     globe.resize();
 
-    document.getElementById('summary-subtitle').textContent = `已完成「${record.routeName}」實景運動`;
+    document.getElementById('summary-subtitle').textContent = `已完成「${record.routeName}」${selectedRoute.isMultiverse ? '多元宇宙' : '實景'}運動`;
+    if (summaryCloseBtn) {
+      summaryCloseBtn.textContent = selectedRoute.isMultiverse ? '回到多元宇宙' : '回到 3D 地球';
+    }
     document.getElementById('summary-stats').innerHTML = `
       <div><dt>運動時間</dt><dd>${formatTime(record.seconds)}</dd></div>
       <div><dt>累積距離</dt><dd>${record.distanceKm.toFixed(2)} km</dd></div>
@@ -604,6 +791,10 @@
   }
 
   // Event Listeners
+  wormholePortalBtn?.addEventListener('click', () => {
+    setRealm(currentRealm === 'earth' ? 'multiverse' : 'earth');
+  });
+
   document.getElementById('btn-start-workout')?.addEventListener('click', startWorkout);
 
   document.getElementById('btn-pause-workout')?.addEventListener('click', (e) => {

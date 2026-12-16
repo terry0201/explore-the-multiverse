@@ -181,6 +181,7 @@ button {
 }
 
 .globe-hint,
+.wormhole-portal,
 .quick-locations,
 .route-panel {
   transition: opacity 0.28s ease, transform 0.32s ease;
@@ -190,6 +191,11 @@ button {
 .globe-view.is-diving .quick-locations {
   opacity: 0;
   transform: translateY(12px);
+}
+
+.globe-view.is-diving .wormhole-portal {
+  opacity: 0;
+  transform: scale(0.82);
 }
 
 .globe-view.is-diving .route-panel {
@@ -208,7 +214,6 @@ button {
   left: -200vw;
   width: 960px;
   height: 540px;
-  visibility: hidden;
   opacity: 0;
   pointer-events: none;
 }
@@ -221,6 +226,11 @@ button {
   overflow: hidden;
   background: radial-gradient(circle at 45% 45%, #0d2238 0%, #050d17 72%);
   min-height: 440px;
+  transition: background 0.45s ease;
+}
+
+.globe-view.is-multiverse .globe-stage {
+  background: radial-gradient(circle at 46% 46%, #1f1147 0%, #0b0720 48%, #040612 78%);
 }
 
 #globe-canvas {
@@ -246,6 +256,98 @@ button {
   font-size: 0.8rem;
   color: var(--text-muted);
   pointer-events: none;
+}
+
+/* Interactive Wormhole Portal (Multiverse <-> Earth) */
+.wormhole-portal {
+  position: absolute;
+  top: clamp(2.4rem, 9%, 4.4rem);
+  right: clamp(1.4rem, 5%, 3.4rem);
+  z-index: 5;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.25rem;
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.wormhole-portal.is-zoomed-away {
+  opacity: 0;
+  transform: scale(0.85);
+  pointer-events: none;
+}
+
+.wormhole-portal:hover .wormhole-visual {
+  transform: scale(1.07);
+  filter: drop-shadow(0 0 26px rgba(244, 114, 182, 0.72)) drop-shadow(0 0 14px rgba(125, 211, 252, 0.65));
+}
+
+.wormhole-portal[data-realm="multiverse"]:hover .wormhole-visual {
+  filter: drop-shadow(0 0 22px rgba(45, 212, 191, 0.75));
+}
+
+.wormhole-visual {
+  position: relative;
+  width: 230px;
+  height: 192px;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 0 22px rgba(192, 132, 252, 0.62));
+  transition: transform 0.22s ease, filter 0.22s ease;
+}
+
+.wormhole-portal[data-realm="multiverse"] .wormhole-visual {
+  width: 136px;
+  height: 114px;
+  filter: drop-shadow(0 0 16px rgba(45, 212, 191, 0.55));
+}
+
+.wormhole-icon-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.wormhole-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.08rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(15, 8, 36, 0.88);
+  border: 1px solid rgba(244, 114, 182, 0.52);
+  backdrop-filter: blur(8px);
+}
+
+.wormhole-portal[data-realm="multiverse"] .wormhole-caption {
+  background: rgba(11, 25, 41, 0.88);
+  border-color: rgba(45, 212, 191, 0.5);
+}
+
+.wormhole-caption strong {
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #f3e8ff;
+}
+
+.wormhole-portal[data-realm="multiverse"] .wormhole-caption strong {
+  color: #ccfbf1;
+}
+
+.wormhole-caption small {
+  font-size: 0.72rem;
+  color: #f5d0fe;
+}
+
+.wormhole-portal[data-realm="multiverse"] .wormhole-caption small {
+  color: #5eead4;
 }
 
 .quick-locations {
@@ -291,6 +393,19 @@ button {
 .loc-chip-back:hover {
   background: var(--primary);
   border-color: var(--primary);
+  color: #ffffff;
+}
+
+.loc-chip-multiverse {
+  background: rgba(88, 28, 135, 0.42);
+  border-color: rgba(192, 132, 252, 0.55);
+  color: #f3e8ff;
+}
+
+.loc-chip-multiverse:hover,
+.loc-chip-multiverse.is-active {
+  background: linear-gradient(135deg, #9333ea, #06b6d4);
+  border-color: #e879f9;
   color: #ffffff;
 }
 
@@ -397,6 +512,7 @@ button {
 .btn:focus-visible,
 .pill-btn:focus-visible,
 .loc-chip:focus-visible,
+.wormhole-portal:focus-visible,
 .preset-btn:focus-visible,
 .dialog-close:focus-visible {
   outline: 2px solid var(--accent);
@@ -449,10 +565,13 @@ button {
 
 .scenic-viewport {
   position: relative;
+  z-index: 1;
   flex: 1;
   min-height: 320px;
   background: #081523;
   overflow: hidden;
+  overflow: clip;
+  clip-path: inset(0);
   container-type: size;
 }
 
@@ -468,6 +587,8 @@ button {
   z-index: 1;
   background: #081523;
   overflow: hidden;
+  overflow: clip;
+  clip-path: inset(0);
 }
 
 .yt-player-wrap[hidden] {
@@ -478,10 +599,10 @@ button {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 116%;
-  height: calc(100% + 144px);
-  height: max(calc(100cqh + 144px), calc(100cqw * 9 / 16));
-  width: max(calc((100cqh + 144px) * 16 / 9), 100cqw);
+  width: 118%;
+  height: calc(100% + 160px);
+  height: max(calc(100cqh + 160px), calc(100cqw * 9 / 16));
+  width: max(calc((100cqh + 160px) * 16 / 9), 100cqw);
   transform: translate(-200vw, -50%);
   pointer-events: none;
 }
@@ -530,6 +651,8 @@ button {
 }
 
 .workout-topbar {
+  position: relative;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -569,6 +692,8 @@ button {
 }
 
 .route-progress-wrap {
+  position: relative;
+  z-index: 5;
   background: var(--bg-elevated);
   border-top: 1px solid var(--border);
   padding: 0.6rem 1.25rem;
@@ -598,6 +723,8 @@ button {
 
 /* Telemetry Deck */
 .telemetry-deck {
+  position: relative;
+  z-index: 5;
   background: var(--bg-elevated);
   border-top: 1px solid var(--border);
   padding: 1rem 1.25rem 1.25rem;
@@ -839,3 +966,27 @@ dialog::backdrop {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+@media (max-width: 640px) {
+  .globe-hint {
+    top: 0.75rem;
+    left: 0.75rem;
+    max-width: calc(100% - 124px);
+    font-size: 0.74rem;
+    line-height: 1.35;
+  }
+
+  .wormhole-portal {
+    top: 2.75rem;
+    right: 0.75rem;
+  }
+
+  .wormhole-visual {
+    width: 136px;
+    height: 114px;
+  }
+}
+
+/* Project logo badge: covers YouTube's centered play/pause glyph while paused */
+.yt-pause-mask{position:absolute;top:50%;left:50%;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;z-index:3;pointer-events:none;opacity:0;display:grid;place-items:center;color:var(--accent);background:rgba(5,13,23,.82);border:1px solid var(--border);box-shadow:0 8px 28px rgba(0,0,0,.4);transition:opacity .2s ease}
+.yt-player-wrap.is-paused .yt-pause-mask{opacity:1}

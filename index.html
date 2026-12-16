@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://i.ytimg.com">
   <link rel="preconnect" href="https://s.ytimg.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261214a">
+  <link rel="stylesheet" href="styles.css?v=20261216m">
 </head>
 <body>
   <a class="skip-link" href="#main-app">跳至主操作區</a>
@@ -49,9 +49,26 @@
       <div class="globe-stage">
         <canvas id="globe-canvas" aria-label="可拖曳旋轉的 3D 地球儀，點擊標記選擇運動路線"></canvas>
 
-        <div class="globe-hint" aria-hidden="true">
+        <div class="globe-hint" id="globe-hint" aria-hidden="true">
           拖曳旋轉 · 滾輪／雙指縮放（拉近顯示地名） · 🚩 已完成 / ● 未完成
         </div>
+
+        <!-- Interactive Wormhole Portal: Multiverse <-> Earth -->
+        <button
+          type="button"
+          id="btn-wormhole-portal"
+          class="wormhole-portal"
+          data-realm="earth"
+          aria-label="進入多元宇宙蟲洞，探索虛擬與幻想賽道"
+        >
+          <span class="wormhole-visual" aria-hidden="true">
+            <canvas id="wormhole-icon-canvas" class="wormhole-icon-canvas" width="460" height="384"></canvas>
+          </span>
+          <span class="wormhole-caption">
+            <strong id="wormhole-title">多元宇宙</strong>
+            <small id="wormhole-subtitle">點擊進入蟲洞</small>
+          </span>
+        </button>
 
         <!-- Quick Location Pills (accessible keyboard/click alternative) -->
         <div class="quick-locations" role="list" aria-label="快速選擇全球賽道">
@@ -61,7 +78,7 @@
 
       <!-- Right / Bottom Route Inspector Panel -->
       <aside class="route-panel" aria-label="已選賽道資訊">
-        <div class="panel-kicker">已選取全球賽道 <span id="selected-source-badge" class="source-badge"></span></div>
+        <div class="panel-kicker"><span id="panel-kicker-text">已選取全球賽道</span> <span id="selected-source-badge" class="source-badge"></span></div>
         <h1 id="selected-title" class="panel-title">日本 · 京都嵐山竹林</h1>
         <p id="selected-desc" class="panel-desc"></p>
 
@@ -119,6 +136,14 @@
         <div id="yt-player-wrap" class="yt-player-wrap">
           <div class="yt-stage">
             <div id="yt-player"></div>
+          </div>
+          <div class="yt-pause-mask" aria-hidden="true">
+            <svg width="44" height="44" viewBox="0 0 28 28" fill="none">
+              <circle cx="14" cy="14" r="12" stroke="currentColor" stroke-width="2"/>
+              <ellipse cx="14" cy="14" rx="5.5" ry="12" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M2.5 14h23M4.5 8.5h19M4.5 19.5h19" stroke="currentColor" stroke-width="1.5"/>
+              <circle cx="20" cy="8" r="3" fill="#FF6B4A"/>
+            </svg>
           </div>
           <div id="yt-poster" class="yt-poster" aria-hidden="true">
             <span class="yt-loading-pill" id="yt-poster-text">正在載入實景畫面…</span>
@@ -214,7 +239,7 @@
     <div class="dialog-footer">
       <button type="button" class="btn btn-ghost" id="btn-export-tcx">匯出 TCX (Strava)</button>
       <form method="dialog">
-        <button class="btn btn-primary" value="close">回到 3D 地球</button>
+        <button class="btn btn-primary" id="btn-summary-close" value="close">回到 3D 地球</button>
       </form>
     </div>
   </dialog>
@@ -236,9 +261,9 @@
     </div>
   </dialog>
 
-  <script src="routes-data.js?v=20261214a"></script>
-  <script src="globe.js?v=20261214a"></script>
-  <script src="workout.js?v=20261214a"></script>
-  <script src="app.js?v=20261214a"></script>
+  <script src="routes-data.js?v=20261216m"></script>
+  <script src="globe.js?v=20261216m"></script>
+  <script src="workout.js?v=20261216m"></script>
+  <script src="app.js?v=20261216m"></script>
 </body>
 </html>
